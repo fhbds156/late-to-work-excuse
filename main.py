@@ -8,6 +8,19 @@ in an apartment building, and sayable to a manager with a straight
 face; the specific "three" is the detail that sells it.
 """
 
+# Candidate elimination summary (one line, 1-140 characters):
+# - "Traffic was terrible" / alarm-clock lines: true for everyone,
+#   zero surprise, reads as an admission rather than a joke.
+# - Dog ate my keys / cat sat on my shoes: pet excuses are worn out
+#   and make the teller sound careless instead of unlucky.
+# - Broken elevator, took the stairs: plausible but flat; there is
+#   no second beat and nothing for a listener to picture.
+# - Wedding party hijacked the elevator: keeps the elevator, adds
+#   people, a social trap you cannot rudely escape, and the specific
+#   count of three family photos as the punchline detail. It is
+#   107 characters, inside the gate with room to spare, and it can
+#   be delivered deadpan. That is the line kept below.
+
 import os
 from pathlib import Path
 
@@ -30,19 +43,31 @@ def check_gate(line: str) -> None:
     line.encode("utf-8")  # raises if not encodable
 
 
+def resolve_output_dir() -> Path:
+    """Return MAKEFUN_OUTPUT_DIR when set (ignoring blank values)."""
+    configured = (os.environ.get("MAKEFUN_OUTPUT_DIR") or "").strip()
+    return Path(configured) if configured else Path("/output")
+
+
 def main() -> int:
     check_gate(LINE)
     payload = (LINE + "\n").encode("utf-8")
-    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output")
+    output_dir = resolve_output_dir()
+    # Create the directory if needed, but never chmod it: its
+    # permissions belong to whoever provisioned the output area.
     output_dir.mkdir(parents=True, exist_ok=True)
     entry = output_dir / "entry.txt"
     entry.write_bytes(payload)
     try:
         entry.chmod(0o644)
     except OSError:
-        pass
-    if entry.read_bytes() != payload:
-        raise OSError("entry.txt read-back does not match the line")
+        pass  # best effort only; some filesystems reject chmod
+    written = entry.read_bytes()
+    if written != payload:
+        raise OSError(
+            f"entry.txt read-back mismatch: wrote {len(payload)} bytes, "
+            f"read {len(written)} bytes"
+        )
     return 0
 
 
